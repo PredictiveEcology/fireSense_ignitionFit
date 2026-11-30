@@ -51,7 +51,7 @@ ledgerRowForThisPolygon <- function(sim) {
 #' compatible when all its features are among the current covariate columns and every fold's booster
 #' was fitted with `fireSenseUtils::ignitionObjectiveTxt` (`fireSenseUtils::storedFitProblem()`, which
 #' fireSense_ignitionPredict uses too), and, with the module's parameters, its year climate term is the run's
-#' (`storedYearClimateProblem()`; `useExistingFitIsCompatible()`). Only xgboost fits exist (`buildModel()` stops for any other
+#' (`storedYearClimateProblem()`) and its spatial field are the run's (`storedSpatialFieldProblem()`; `useExistingFitIsCompatible()`). Only xgboost fits exist (`buildModel()` stops for any other
 #' algorithm). The message gives its reason.
 #'
 #' @param fitted A stored `list(modelList = list(model = ...), ...)`, or `NULL`.
@@ -82,6 +82,7 @@ useExistingFitIsCompatible <- function(sim) {
   ok <- vapply(procs, function(igOrEsc) {
     col <- fireSenseUtils::ignitionFitAdditionalColNamesTxt[match(igOrEsc, c("ignition", "escape"))]
     problem <- storedYearClimateProblem(row[[col]][[1]], igOrEsc, P(sim))
+    if (is.null(problem)) problem <- storedSpatialFieldProblem(row[[col]][[1]], igOrEsc, P(sim))
     if (!is.null(problem)) {
       message("fireSense_ignitionFit: the stored ", igOrEsc, " model for polygon ", paste(sim$.ELFind, collapse = ", "),
               ": ", problem, ". Fitting again.")

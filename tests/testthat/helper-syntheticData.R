@@ -104,3 +104,13 @@ runModuleMsgs <- function(paths, msgs, params = list(), drop = character()) {
   }, message = function(m) { msgs$text <- c(msgs$text, conditionMessage(m)); invokeRestart("muffleMessage") })))
   sim
 }
+
+## 10 x 10 pixels (the template of makeIgnitionFitRTM()); the covariates do not know where a pixel is. The 3 x 3 block
+## at rows 2-4, columns 2-4 has 2 ignitions a year, every seventh other pixel 1.
+hotPixels <- as.vector(outer(2:4, 2:4, function(r, c) (r - 1) * 10 + c))
+makeHotspotCovariates <- function(escapes = FALSE) {
+  dt <- makeIgnitionCovariates()
+  data.table::set(dt, NULL, "ignitions", as.integer(ifelse(dt$pixelID %in% hotPixels, 2L, as.integer(dt$pixelID %% 7 == 0))))
+  if (escapes) data.table::set(dt, NULL, "escapes", as.integer(dt$ignitions > 0 & dt$lightning >= 6))
+  dt
+}

@@ -19,7 +19,7 @@ defineModule(sim, list(
   loadOrder = list(after = c("fireSense_dataPrepFit", "fireSense_ELFs"),
                    before = "fireSense_dataPrepPredict"),
   reqdPkgs = list("data.table", "dplyr", "PredictiveEcology/SpaDES.core@development (>= 3.2.1.9037)",
-                  "PredictiveEcology/fireSenseUtils@development (>= 0.2.3.9195)", # 9195: fireSenseUtils#264 (yearClimateMultiplier() reads the logistic term, logisticYearCurve()); TODO change if another fireSenseUtils PR merges before #264; 9194: annualYearWeights(), standardiseYearClimate() (#263); 9184: scaleToObservedLevel(), yearClimateMeans(covariates, variable) unweighted over core rows, yearClimateMultiplier() norm; 9182: yearClimateColumn(), yearClimateMeans(), yearClimateMultiplier(); 9179: latestIgnitionFits(escapeDefinition); 9177: storedFitProblem(), xgbFeatureNames(), foreignObjectives(); 9168: foldMeanPrediction(), escapeProbPerIgnition()
+                  "PredictiveEcology/fireSenseUtils@development (>= 0.2.3.9199)", # 9199: the fireSenseUtils PR that adds fitSpatialField(), spatialFieldFactor() (TODO set to the version its merge is bumped to); 9195: fireSenseUtils#264 (yearClimateMultiplier() reads the logistic term, logisticYearCurve()); TODO change if another fireSenseUtils PR merges before #264; 9194: annualYearWeights(), standardiseYearClimate() (#263); 9184: scaleToObservedLevel(), yearClimateMeans(covariates, variable) unweighted over core rows, yearClimateMultiplier() norm; 9182: yearClimateColumn(), yearClimateMeans(), yearClimateMultiplier(); 9179: latestIgnitionFits(escapeDefinition); 9177: storedFitProblem(), xgbFeatureNames(), foreignObjectives(); 9168: foldMeanPrediction(), escapeProbPerIgnition()
                   "ggplot2", "ggpubr", "googledrive", "magrittr", "purrr", "RColorBrewer",
                   "numDeriv", "parallel", "parallelly",
                   "PredictiveEcology/pemisc@development",
@@ -120,6 +120,17 @@ defineModule(sim, list(
                     paste("How the fit years count in the fit of the year climate terms: `\"equal\"`, or `\"climate\"`: weight",
                           "`|z|` (at least 0.25), rescaled to mean 1, so the extreme years decide the slope",
                           "(`fireSenseUtils::annualYearWeights()`).")),
+    defineParameter("spatialField", "character", "none", NA, NA,
+                    paste("`\"none\"` (default): the ignitions are predicted as fitted. `\"twoStage\"`: a time-constant spatial field is",
+                          "added to the ignition fit. Stage 1 is the xgboost fit; stage 2 is a Poisson `mgcv::bam()` of each",
+                          "pixel's observed ignitions summed over the fit years, with the offset `log` of its stage-1 expected",
+                          "ignitions and the smooth `s(x, y, k = spatialFieldK)` of the pixel centres",
+                          "(`fireSenseUtils::fitSpatialField()`). It is stored as `modelList$spatialField` of the ignition fit and",
+                          "`fireSense_ignitionPredict` multiplies each pixel's expected ignitions by `exp(f)`. A stored fit is reused",
+                          "only by a run with the same setting and `spatialFieldK`.")),
+    defineParameter("spatialFieldK", "numeric", 400, NA, NA,
+                    paste("The basis dimension of the spatial field's smooth `s(x, y, k)`, with `spatialField = \"twoStage\"`;",
+                          "capped at one less than the number of pixels fitted.")),
     defineParameter("doFit", "logical", FALSE, NA, NA,
                     paste("Whether to fit this polygon. FALSE (default): never fit -- use the ledger's fits, and",
                           "stop with an error if it holds none for this polygon (`ignitionFitFilename` picks the ledger), so",
@@ -264,6 +275,8 @@ Init <- function(sim) {
 #' @return `sim`, invisibly.
 frequencyFitRun <- function(sim) {
 
+  spatialFieldSetting(P(sim))   # stops for a value that is not "none" or "twoStage"
+
   doFit <- fireSenseUtils::resolveDoFit(P(sim)$doFit, P(sim)$refitExisting,
                                         module = "fireSense_ignitionFit", message = TRUE)
   if (!fireSenseUtils::mustFit(doFit, hasPreRunIgnitionFitForThisPolygon(sim) && useExistingFitIsCompatible(sim),
@@ -383,8 +396,8 @@ fitCovariates <- function(igOrEsc, sim, modelAlgorithm = Par$modelAlgorithm, res
 #' Add the fitted year effects and the chained-escape factor to the ignition and escape fits
 #'
 #' Predicts every pixel and year of the fit data with each fit (`fireSenseUtils::foldMeanPrediction()`; the ignition
-#' prediction is multiplied by the year climate term, `modelList$yearClimate`, of the ignitions and of the escapes, so the fitted multipliers are relative
-#' to it) and stores `fittedYearEffects()` as `modelList$yearEffects` of `sim$fireSense_IgnitionFitted` and
+#' prediction is multiplied by the year climate term, `modelList$yearClimate`, of the ignitions and of the escapes, and the ignitions' by their
+#' spatial field, `modelList$spatialField`, so the fitted multipliers are relative to them) and stores `fittedYearEffects()` as `modelList$yearEffects` of `sim$fireSense_IgnitionFitted` and
 #' `sim$fireSense_EscapeFitted`, for `fireSense_ignitionPredict` to pass to `fireSense_burn`, and
 #' `chainedEscapeFactor()` of the same predictions as `modelList$concentration$chain` of the escape fit (logged).
 #'
@@ -395,7 +408,8 @@ addFittedYearEffects <- function(sim) {
     raw <- sim[[igOrEscNames(igOrEsc, post = "Covariates")]]
     data.table(pixelID = raw$pixelID, year = raw[[fireSenseUtils::yearTxt]], observed = raw[[response]],
                mean = fireSenseUtils::foldMeanPrediction(fit, fitCovariates(igOrEsc, sim)$covariates) *
-                 yearClimateRowMultiplier(fit$modelList$yearClimate, sim$fireSense_ignitionCovariates, raw[[fireSenseUtils::yearTxt]]),
+                 yearClimateRowMultiplier(fit$modelList$yearClimate, sim$fireSense_ignitionCovariates, raw[[fireSenseUtils::yearTxt]]) *
+                 fireSenseUtils::spatialFieldFactor(fit$modelList$spatialField, sim$ignitionFitRTM)[raw$pixelID],
                weight = exposureOf(raw, "ignition"))
   }
   ignitions <- one("ignition", sim$fireSense_IgnitionFitted, fireSenseUtils::ignitionsTxt)
@@ -421,7 +435,8 @@ addFittedYearEffects <- function(sim) {
 #'   `model$yearTotals`, after the year climate term), `yearClimate` (`fitYearClimate()`; absent when the process's
 #'   `ignitionYearClimate` or `escapeYearClimate` is `NA`; both terms use the yearly means of the ignition covariates, so
 #'   one z), which `fireSense_burn` draws each year, with one z shared by ignitions, escapes and spread,
-#'   and `concentration` (`concentrationOf()`, logged by `concentrationMessage()`).
+#'   and `concentration` (`concentrationOf()`, logged by `concentrationMessage()`), and, for the ignition fit with
+#'   `spatialField = "twoStage"`, `spatialField` (`ignitionSpatialField()`; absent without it).
 buildModelsFitModels <- function(igOrEsc, sim) {
   data <- fitCovariates(igOrEsc, sim)
   ## `rescaleCovariates()` does not scale coreFraction, and it is in the unscaled data `digestOfData` hashes
@@ -467,6 +482,10 @@ buildModelsFitModels <- function(igOrEsc, sim) {
     yearSD = fireSenseUtils::yearEffectSD(yearTotals$observed, yearTotals$predicted),
     concentration = concentration)
   modelList$yearClimate <- yearClimate   # absent (not NULL) without a term, as in fits made before it
+  ## the spatial field of the ignitions (stage 2), from the stage-1 fit above; absent without it, as in fits made before it
+  if (igOrEsc == "ignition" && identical(spatialFieldSetting(Par), "twoStage"))
+    modelList$spatialField <- ignitionSpatialField(list(modelList = modelList), data$covariates,
+                                                   sim$fireSense_ignitionCovariates, sim$ignitionFitRTM, Par$spatialFieldK)
 
   class(modelList) <- igOrEscNames(igOrEsc, post = "Fit", case = "Title")
 
