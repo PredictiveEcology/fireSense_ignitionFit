@@ -491,3 +491,32 @@ test_that("storedYearClimateProblem compares the escape term, the shape and the 
   expect_match(storedYearClimateProblem(term(), "ignition", set(yearClimateWeights = "climate")), "equal.*climate")
   expect_null(storedYearClimateProblem(term(weights = "climate"), "ignition", set(yearClimateWeights = "climate")))
 })
+
+## ---- the two-stage spatial field of the ignitions (fireSense_ignitionFit's `spatialField`) ----
+
+twoStageField <- list(spatialField = "twoStage", spatialFieldK = 30)
+
+test_that("a field survives the ledger: a second run reuses the fit and gets the same field", {
+  paths <- localLedgerPaths()
+  par <- c(list(.plots = NA, ignitionFitGoogleDriveFolder = NULL, doFit = NA), twoStageField)
+  objs <- list(fireSense_ignitionCovariates = makeHotspotCovariates(), fireSense_escapeCovariates = makeHotspotCovariates(TRUE), .ELFind = "6.1.1", studyArea = studyAreaToy())
+  sim1 <- runIgnitionModule(paths, params = par, objects = objs)
+  msgs <- new.env()
+  sim2 <- runIgnitionModule(paths, params = par, objects = objs, msgs = msgs)
+  expect_true(any(grepl("using those instead of fitting", msgs$text)))
+  expect_identical(sim2$fireSense_IgnitionFitted$modelList$spatialField, sim1$fireSense_IgnitionFitted$modelList$spatialField)
+  expect_identical(fireSenseUtils::spatialFieldFactor(sim2$fireSense_IgnitionFitted$modelList$spatialField, makeIgnitionFitRTM()),
+                   fireSenseUtils::spatialFieldFactor(sim1$fireSense_IgnitionFitted$modelList$spatialField, makeIgnitionFitRTM()))
+})
+
+test_that("a stored fit is reused only by a run with the same spatial field, in both directions", {
+  reuse <- function(seed, run) fitsInRun(localLedgerPaths(), c(list(doFit = NA), run), ledger = TRUE, seed = seed)
+  expect_identical(reuse(twoStageField, twoStageField)$fits, 0L)
+  expect_identical(reuse(list(), list(spatialField = "none"))$fits, 0L)
+  for (case in list(list(list(), twoStageField), list(twoStageField, list()),
+                    list(twoStageField, list(spatialField = "twoStage", spatialFieldK = 20)))) {
+    r <- reuse(case[[1]], case[[2]])
+    expect_gt(r$fits, 0L)
+    expect_match(paste(r$msgs, collapse = "\n"), "Fitting again")
+  }
+})

@@ -43,7 +43,7 @@ test_that("parameters are the expected names", {
            "crossValType", "modelAlgorithm", "rescaleVars", "whichProcessesToFit",
            "ignitionFitGoogleDriveFolder", "ignitionFitFilename", "refitExisting", "doFit", "escapeSizeHa", "fireCauses",
            "xgbMaxDepth", "xgbLearningRate", "xgbNrounds", "xgbRegLambda", "xgbEarlyStopping", "ignitionYearClimate",
-           "escapeYearClimate", "yearClimateShape", "yearClimateWeights"))
+           "escapeYearClimate", "yearClimateShape", "yearClimateWeights", "spatialField", "spatialFieldK"))
   )
 })
 
@@ -56,7 +56,7 @@ test_that("parameters have the expected classes and defaults", {
     c(.neverCache = "character", .plots = "character", .runInitialTime = "numeric", .runInterval = "numeric",
       .seed = "list", .studyAreaName = "character", .useCache = "logical", crossValType = "character",
       doFit = "logical", escapeSizeHa = "numeric", escapeYearClimate = "character", fireCauses = "character", ignitionFitFilename = "character", ignitionFitGoogleDriveFolder = "character", ignitionYearClimate = "character",
-      modelAlgorithm = "character", refitExisting = "logical", rescaleVars = "logical",
+      modelAlgorithm = "character", refitExisting = "logical", rescaleVars = "logical", spatialField = "character", spatialFieldK = "numeric",
       whichProcessesToFit = "character", xgbEarlyStopping = "numeric", xgbLearningRate = "numeric",
       xgbMaxDepth = "numeric", xgbNrounds = "numeric", xgbRegLambda = "numeric", yearClimateShape = "character", yearClimateWeights = "character")
   )
@@ -80,6 +80,8 @@ test_that("parameters have the expected classes and defaults", {
   expect_true(is.na(default("escapeYearClimate")))   # no escape term: the escapes as before
   expect_identical(default("yearClimateShape"), "loglinear")
   expect_identical(default("yearClimateWeights"), "equal")
+  expect_identical(default("spatialField"), "none")     # no field: the ignitions as fitted
+  expect_identical(default("spatialFieldK"), 400)
   expect_identical(default("ignitionFitGoogleDriveFolder"),
                    fireSenseUtils::ignitionFitLedgerFolder())
   ## no parameter has bounds any more
