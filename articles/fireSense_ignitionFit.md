@@ -1,7 +1,7 @@
 ---
 title: "fireSense_ignitionFit Manual"
-subtitle: "v.1.2.0.9016"
-date: "Last updated: 2026-11-26"
+subtitle: "v.1.2.0.9017"
+date: "Last updated: 2026-11-30"
 output:
   bookdown::html_document2:
     toc: true
@@ -333,6 +333,24 @@ Parameters are in Table \@ref(tab:moduleParams-fireSense-ignitionFit).
    <td style="text-align:left;"> NA </td>
    <td style="text-align:left;"> NA </td>
    <td style="text-align:left;"> How the fit years count in the fit of the year climate terms: `"equal"`, or `"climate"`: weight `&amp;#124;z&amp;#124;` (at least 0.25), rescaled to mean 1, so the extreme years decide the slope (`fireSenseUtils::annualYearWeights()`). </td>
+   <td style="text-align:left;"> TRUE </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> spatialField </td>
+   <td style="text-align:left;"> character </td>
+   <td style="text-align:left;"> none </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> `"none"` (default): the ignitions are predicted as fitted. `"twoStage"`: a time-constant spatial field is added to the ignition fit. Stage 1 is the xgboost fit; stage 2 is a Poisson `mgcv::bam()` of each pixel's observed ignitions summed over the fit years, with the offset `log` of its stage-1 expected ignitions and the smooth `s(x, y, k = spatialFieldK)` of the pixel centres (`fireSenseUtils::fitSpatialField()`). It is stored as `modelList$spatialField` of the ignition fit and `fireSense_ignitionPredict` multiplies each pixel's expected ignitions by `exp(f)`. A stored fit is reused only by a run with the same setting and `spatialFieldK`. </td>
+   <td style="text-align:left;"> TRUE </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> spatialFieldK </td>
+   <td style="text-align:left;"> numeric </td>
+   <td style="text-align:left;"> 400 </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> The basis dimension of the spatial field's smooth `s(x, y, k)`, with `spatialField = "twoStage"`; capped at one less than the number of pixels fitted. </td>
    <td style="text-align:left;"> TRUE </td>
   </tr>
   <tr>

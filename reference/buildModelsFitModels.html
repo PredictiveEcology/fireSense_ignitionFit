@@ -17,7 +17,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">fireSense_ignitionFit</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9016</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9017</span>
       </span>
     </div>
 
@@ -83,7 +83,8 @@ of the year effect on the predicted mean (<code><a href="https://rdrr.io/pkg/fir
 <code>model$yearTotals</code>, after the year climate term), <code>yearClimate</code> (<code><a href="fitYearClimate.html">fitYearClimate()</a></code>; absent when the process's
 <code>ignitionYearClimate</code> or <code>escapeYearClimate</code> is <code>NA</code>; both terms use the yearly means of the ignition covariates, so
 one z), which <code>fireSense_burn</code> draws each year, with one z shared by ignitions, escapes and spread,
-and <code>concentration</code> (<code><a href="concentrationOf.html">concentrationOf()</a></code>, logged by <code><a href="concentrationMessage.html">concentrationMessage()</a></code>).</p>
+and <code>concentration</code> (<code><a href="concentrationOf.html">concentrationOf()</a></code>, logged by <code><a href="concentrationMessage.html">concentrationMessage()</a></code>), and, for the ignition fit with
+<code>spatialField = "twoStage"</code>, <code>spatialField</code> (<code><a href="ignitionSpatialField.html">ignitionSpatialField()</a></code>; absent without it).</p>
     </div>
 
   </div>

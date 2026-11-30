@@ -31,7 +31,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">fireSense_ignitionFit</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9016</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9017</span>
       </span>
     </div>
 
@@ -70,9 +70,9 @@
   <div class="col-md-9 contents">
     <div class="page-header toc-ignore">
       <h1 data-toc-skip>fireSense_ignitionFit Manual</h1>
-            <h3 data-toc-skip class="subtitle">v.1.2.0.9016</h3>
+            <h3 data-toc-skip class="subtitle">v.1.2.0.9017</h3>
             
-            <h4 data-toc-skip class="date">Last updated: 2026-11-26</h4>
+            <h4 data-toc-skip class="date">Last updated: 2026-11-30</h4>
       
 
       <div class="hidden name"><code>fireSense_ignitionFit.Rmd</code></div>
@@ -785,6 +785,52 @@ NA
 </td>
 <td style="text-align:left;">
 How the fit years count in the fit of the year climate terms: <code>"equal"</code>, or <code>"climate"</code>: weight <code>&amp;amp;#124;z&amp;amp;#124;</code> (at least 0.25), rescaled to mean 1, so the extreme years decide the slope (<code><a href="https://rdrr.io/pkg/fireSenseUtils/man/annualYearWeights.html" class="external-link">fireSenseUtils::annualYearWeights()</a></code>).
+</td>
+<td style="text-align:left;">
+TRUE
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+spatialField
+</td>
+<td style="text-align:left;">
+character
+</td>
+<td style="text-align:left;">
+none
+</td>
+<td style="text-align:left;">
+NA
+</td>
+<td style="text-align:left;">
+NA
+</td>
+<td style="text-align:left;">
+<code>"none"</code> (default): the ignitions are predicted as fitted. <code>"twoStage"</code>: a time-constant spatial field is added to the ignition fit. Stage 1 is the xgboost fit; stage 2 is a Poisson <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">mgcv::bam()</a></code> of each pixel’s observed ignitions summed over the fit years, with the offset <code>log</code> of its stage-1 expected ignitions and the smooth <code>s(x, y, k = spatialFieldK)</code> of the pixel centres (<code><a href="https://rdrr.io/pkg/fireSenseUtils/man/spatialField.html" class="external-link">fireSenseUtils::fitSpatialField()</a></code>). It is stored as <code>modelList$spatialField</code> of the ignition fit and <code>fireSense_ignitionPredict</code> multiplies each pixel’s expected ignitions by <code>exp(f)</code>. A stored fit is reused only by a run with the same setting and <code>spatialFieldK</code>.
+</td>
+<td style="text-align:left;">
+TRUE
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+spatialFieldK
+</td>
+<td style="text-align:left;">
+numeric
+</td>
+<td style="text-align:left;">
+400
+</td>
+<td style="text-align:left;">
+NA
+</td>
+<td style="text-align:left;">
+NA
+</td>
+<td style="text-align:left;">
+The basis dimension of the spatial field’s smooth <code>s(x, y, k)</code>, with <code>spatialField = "twoStage"</code>; capped at one less than the number of pixels fitted.
 </td>
 <td style="text-align:left;">
 TRUE

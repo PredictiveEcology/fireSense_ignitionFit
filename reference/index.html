@@ -17,7 +17,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">fireSense_ignitionFit</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9016</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.2.0.9017</span>
       </span>
     </div>
 
@@ -171,6 +171,10 @@
         </td>
         <td><p>The ledger file this run reads and writes</p></td>
       </tr><tr><td>
+          <p><code><a href="ignitionSpatialField.html">ignitionSpatialField()</a></code> </p>
+        </td>
+        <td><p>The stage-2 spatial field of the ignitions</p></td>
+      </tr><tr><td>
           <p><code><a href="ledgerRowForThisPolygon.html">ledgerRowForThisPolygon()</a></code> </p>
         </td>
         <td><p>The ledger row for the polygon this run fits</p></td>
@@ -211,6 +215,10 @@
         </td>
         <td><p>Build the response plots for the fitted xgboost models</p></td>
       </tr><tr><td>
+          <p><code><a href="spatialFieldSetting.html">spatialFieldSetting()</a></code> </p>
+        </td>
+        <td><p>The spatial field setting of a run</p></td>
+      </tr><tr><td>
           <p><code><a href="stopIfFoldsLackPositives.html">stopIfFoldsLackPositives()</a></code> </p>
         </td>
         <td><p>Stop when a cross-validation fold would train without any positive observation.</p></td>
@@ -218,6 +226,10 @@
           <p><code><a href="storedFitIsCompatible.html">storedFitIsCompatible()</a></code> </p>
         </td>
         <td><p>Can a stored fit predict with the covariates this run would fit with?</p></td>
+      </tr><tr><td>
+          <p><code><a href="storedSpatialFieldProblem.html">storedSpatialFieldProblem()</a></code> </p>
+        </td>
+        <td><p>Does a stored ignition fit's spatial field differ from this run's settings?</p></td>
       </tr><tr><td>
           <p><code><a href="storedYearClimateProblem.html">storedYearClimateProblem()</a></code> </p>
         </td>
