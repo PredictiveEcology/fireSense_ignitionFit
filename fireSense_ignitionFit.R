@@ -277,8 +277,7 @@ frequencyFitRun <- function(sim) {
 
   spatialFieldSetting(P(sim))   # stops for a value that is not "none" or "twoStage"
 
-  doFit <- fireSenseUtils::resolveDoFit(P(sim)$doFit, P(sim)$refitExisting,
-                                        module = "fireSense_ignitionFit", message = TRUE)
+  doFit <- fireSenseUtils::moduleDoFit(P(sim), currentModule(sim), message = TRUE)
   if (!fireSenseUtils::mustFit(doFit, hasPreRunIgnitionFitForThisPolygon(sim) && useExistingFitIsCompatible(sim),
                                paste(sim$.ELFind, collapse = ", "))) {
     return(invisible(useExistingIgnitionFit(sim)))
