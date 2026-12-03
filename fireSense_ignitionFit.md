@@ -1,7 +1,7 @@
 ---
 title: "fireSense_ignitionFit Manual"
-subtitle: "v.1.2.0.9017"
-date: "Last updated: 2026-11-30"
+subtitle: "v.1.2.0.9018"
+date: "Last updated: 2026-12-03"
 output:
   bookdown::html_document2:
     toc: true
@@ -249,7 +249,7 @@ Parameters are in Table \@ref(tab:moduleParams-fireSense-ignitionFit).
    <td style="text-align:left;"> latest </td>
    <td style="text-align:left;"> NA </td>
    <td style="text-align:left;"> NA </td>
-   <td style="text-align:left;"> File name of the shared fit ledger: an `sf` object with one row per polygon, holding its fitted `fireSense_IgnitionFitted` and `fireSense_EscapeFitted`. A name (e.g. an experiment's, starting `fireSenseIgnitionParams_`) is read and written as it is. `"latest"` (the default) reads and writes the file named for this fit's fire years, `fireSenseUtils::ignitionFitFilenameFor()`, e.g. `fireSenseIgnitionParams_1986-2024_xgboostPoisson_20261013.rds`; with no fit data, this ELF's newest usable fit in any ledger file (`fireSenseUtils::latestIgnitionFits()`). </td>
+   <td style="text-align:left;"> File name of the shared fit ledger: an `sf` object with one row per polygon, holding its fitted `fireSense_IgnitionFitted` and `fireSense_EscapeFitted`. A name (e.g. an experiment's, starting `fireSenseIgnitionParams_`) is read and written as it is. `"latest"` (the default) reads and writes the file named for this fit's fire years, `fireSenseUtils::ignitionFitFilenameFor()`, e.g. `fireSenseIgnitionParams_1986-2024_xgboostPoisson_20261013.rds`; with no fit data, this ELF's newest usable fit in any ledger file (`fireSenseUtils::latestIgnitionFits()`). A run with `doFit = FALSE` whose named file is missing or empty reads the newest production fit instead (`fireSenseUtils::readFitLedger()`). </td>
    <td style="text-align:left;"> TRUE </td>
   </tr>
   <tr>
