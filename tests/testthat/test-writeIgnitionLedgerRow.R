@@ -431,9 +431,9 @@ test_that("the Init ledger read is readFitLedger(), given the run's doFit", {
   rows <- data.frame(polygonID = "6.1.1")
   called <- NULL
   local_mocked_bindings(
-    readFitLedger = function(model, filename, cloudFolderID, domain, destinationPath, doFit, escapeDefinition) {
+    readFitLedger = function(model, filename, cloudFolderID, domain, destinationPath, doFit, escapeDefinition, polygonIDs) {
       called <<- list(model = model, filename = filename, cloudFolderID = cloudFolderID, doFit = doFit,
-                      escapeDefinition = escapeDefinition)
+                      escapeDefinition = escapeDefinition, polygonIDs = polygonIDs)
       rows
     }, .package = "fireSenseUtils")
   sim <- SpaDES.core::simInit(times = list(start = 1, end = 1), modules = moduleName, paths = localLedgerPaths(),
@@ -444,7 +444,7 @@ test_that("the Init ledger read is readFitLedger(), given the run's doFit", {
   expect_identical(sim$ignitionFitPreRun, rows)
   ## no fit data to name a file from: "latest" as it is; the run's escape definition, so a fit made under another is skipped
   expect_identical(called, list(model = "ignition", filename = "latest", cloudFolderID = "folderID", doFit = FALSE,
-                                escapeDefinition = fireSenseUtils::escapeDefinition()))
+                                escapeDefinition = fireSenseUtils::escapeDefinition(), polygonIDs = "6.1.1"))
 })
 
 test_that("a run that does not fit reads the production ledger when its own does not exist", {

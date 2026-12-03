@@ -255,7 +255,7 @@ Init <- function(sim) {
       cloudFolderID = P(sim)$ignitionFitGoogleDriveFolder, domain = sa, destinationPath = inputPath(sim),
       doFit = fireSenseUtils::resolveDoFit(P(sim)$doFit, P(sim)$refitExisting, module = "fireSense_ignitionFit",
                                            message = FALSE),
-      escapeDefinition = fireSenseUtils::escapeDefinitionOf(sim))
+      escapeDefinition = fireSenseUtils::escapeDefinitionOf(sim), polygonIDs = as.character(sim$.ELFind))
   }
 
   return(invisible(sim))
