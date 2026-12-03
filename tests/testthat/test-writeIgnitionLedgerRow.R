@@ -165,6 +165,8 @@ fitsInRun <- function(paths, params, ledger, seed = list()) {
 }
 
 test_that("doFit FALSE (the default), NA and TRUE, with and without a ledger fit", {
+  ## a run that does not fit reads the production ledger when its own has no rows: no production fits here
+  local_mocked_bindings(latestIgnitionFits = function(...) NULL, .package = "fireSenseUtils")
   paths <- localLedgerPaths()
   ## no ledger fit
   r <- fitsInRun(localLedgerPaths(), list(doFit = NULL), ledger = FALSE)                  # default: error
@@ -196,6 +198,8 @@ test_that("refitExisting is a deprecated alias of doFit = TRUE, with a message n
 })
 
 test_that("the default doFit never fits: no ledger row stops the run before any xgboost fit", {
+  ## a run that does not fit reads the production ledger when its own has no rows: no production fits here
+  local_mocked_bindings(latestIgnitionFits = function(...) NULL, .package = "fireSenseUtils")
   ## a user who adds fireSense only to predict must never start a fit by accident.
   ## Each fold's xgboost fit is cached (fitFoldXgboost(), function name "xgboost_<type>_<fold>"), so the
   ## run's cache shows whether any fit ran; with doFit = NA the same count is positive.
@@ -423,12 +427,13 @@ test_that("a fit still needs the nonNAs of ignitionFitRTM", {
                "nonNAs must be a non-empty/non-NULL numeric", fixed = TRUE)
 })
 
-test_that("without fit data, ignitionFitFilename = \"latest\" reads the newest row of the polygon", {
+test_that("the Init ledger read is readFitLedger(), given the run's doFit", {
   rows <- data.frame(polygonID = "6.1.1")
   called <- NULL
   local_mocked_bindings(
-    latestIgnitionFits = function(cloudFolderID, destinationPath, polygonIDs, escapeDefinition) {
-      called <<- list(cloudFolderID = cloudFolderID, polygonIDs = polygonIDs, escapeDefinition = escapeDefinition)
+    readFitLedger = function(model, filename, cloudFolderID, domain, destinationPath, doFit, escapeDefinition, polygonIDs) {
+      called <<- list(model = model, filename = filename, cloudFolderID = cloudFolderID, doFit = doFit,
+                      escapeDefinition = escapeDefinition, polygonIDs = polygonIDs)
       rows
     }, .package = "fireSenseUtils")
   sim <- SpaDES.core::simInit(times = list(start = 1, end = 1), modules = moduleName, paths = localLedgerPaths(),
@@ -437,9 +442,34 @@ test_that("without fit data, ignitionFitFilename = \"latest\" reads the newest r
                                                               ignitionFitGoogleDriveFolder = "folderID"))), moduleName))
   sim <- suppressMessages(SpaDES.core::spades(sim, events = list(fireSense_ignitionFit = c("init", "checkData"))))
   expect_identical(sim$ignitionFitPreRun, rows)
-  ## the run's escape definition, so a fit made under another is skipped
-  expect_identical(called, list(cloudFolderID = "folderID", polygonIDs = "6.1.1",
-                                escapeDefinition = fireSenseUtils::escapeDefinition()))
+  ## no fit data to name a file from: "latest" as it is; the run's escape definition, so a fit made under another is skipped
+  expect_identical(called, list(model = "ignition", filename = "latest", cloudFolderID = "folderID", doFit = FALSE,
+                                escapeDefinition = fireSenseUtils::escapeDefinition(), polygonIDs = "6.1.1"))
+})
+
+test_that("a run that does not fit reads the production ledger when its own does not exist", {
+  skip_if_not("readFitLedger" %in% getNamespaceExports("fireSenseUtils"))
+  prod <- withr::local_tempdir()
+  ## a fit in a production folder, written as the fit writes it
+  runIgnitionModule(list(inputPath = prod, cachePath = withr::local_tempdir(), modulePath = localLedgerPaths()$modulePath,
+                         outputPath = withr::local_tempdir()),
+                    params = list(.plots = NA, ignitionFitGoogleDriveFolder = NULL, doFit = NA,
+                                  ignitionFitFilename = "fireSenseIgnitionParams_prod.rds"),
+                    objects = list(.ELFind = "6.1.1", studyArea = studyAreaToy()))
+  local_mocked_bindings(
+    latestIgnitionFits = function(cloudFolderID, destinationPath, ...) {
+      reproducible::CacheGeo(cloudFolderID = NULL, targetFile = "fireSenseIgnitionParams_prod.rds",
+                             destinationPath = prod, domain = studyAreaToy(), action = "nothing", useCache = FALSE)
+    }, .package = "fireSenseUtils")
+  paths <- localLedgerPaths()
+  sim <- SpaDES.core::simInit(times = list(start = 1, end = 1), modules = moduleName, paths = paths,
+                              objects = c(list(.ELFind = "6.1.1", studyArea = studyAreaToy()), noFitData),
+                              params = stats::setNames(list(testParams(list(.plots = NA, doFit = FALSE,
+                                                              ignitionFitGoogleDriveFolder = NULL,
+                                                              ignitionFitFilename = "fireSenseIgnitionParams_none.rds"))),
+                                                       moduleName))
+  sim <- suppressMessages(SpaDES.core::spades(sim, events = list(fireSense_ignitionFit = c("init", "checkData"))))
+  expect_gt(NROW(sim$ignitionFitPreRun), 0L)
 })
 
 test_that("a stored fit is reused only by a run with the same year climate settings, in both directions", {
