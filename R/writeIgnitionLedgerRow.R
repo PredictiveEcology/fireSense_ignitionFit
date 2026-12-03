@@ -64,10 +64,10 @@ writeIgnitionLedgerRow <- function(sim) {
   invisible(sim)
 }
 
-#' The one place the ignition/escape ledger is read or written through `CacheGeo()`
+#' The one place the ignition/escape ledger is written through `CacheGeo()`
 #'
-#' Both the read in `Init()` and the write in `writeIgnitionLedgerRow()` come here, so moving the
-#' ledger to another reproducible API changes this function only.
+#' The write in `writeIgnitionLedgerRow()` comes here; the read in `Init()` is
+#' `fireSenseUtils::readFitLedger()`.
 #'
 #' @param sim A `simList`.
 #' @param ... Passed on to `CacheGeo()`: `domain`, `action`, and, for a write, `FUN`.

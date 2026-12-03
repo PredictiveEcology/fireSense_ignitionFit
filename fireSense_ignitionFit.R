@@ -19,7 +19,7 @@ defineModule(sim, list(
   loadOrder = list(after = c("fireSense_dataPrepFit", "fireSense_ELFs"),
                    before = "fireSense_dataPrepPredict"),
   reqdPkgs = list("data.table", "dplyr", "PredictiveEcology/SpaDES.core@development (>= 3.2.1.9037)",
-                  "PredictiveEcology/fireSenseUtils@development (>= 0.2.3.9199)", # 9199: the fireSenseUtils PR that adds fitSpatialField(), spatialFieldFactor() (TODO set to the version its merge is bumped to); 9195: fireSenseUtils#264 (yearClimateMultiplier() reads the logistic term, logisticYearCurve()); TODO change if another fireSenseUtils PR merges before #264; 9194: annualYearWeights(), standardiseYearClimate() (#263); 9184: scaleToObservedLevel(), yearClimateMeans(covariates, variable) unweighted over core rows, yearClimateMultiplier() norm; 9182: yearClimateColumn(), yearClimateMeans(), yearClimateMultiplier(); 9179: latestIgnitionFits(escapeDefinition); 9177: storedFitProblem(), xgbFeatureNames(), foreignObjectives(); 9168: foldMeanPrediction(), escapeProbPerIgnition()
+                  "PredictiveEcology/fireSenseUtils@development (>= 0.2.3.9200)", # 9200: readFitLedger() (TODO set to the version its merge is bumped to); 9199: the fireSenseUtils PR that adds fitSpatialField(), spatialFieldFactor() (TODO set to the version its merge is bumped to); 9195: fireSenseUtils#264 (yearClimateMultiplier() reads the logistic term, logisticYearCurve()); TODO change if another fireSenseUtils PR merges before #264; 9194: annualYearWeights(), standardiseYearClimate() (#263); 9184: scaleToObservedLevel(), yearClimateMeans(covariates, variable) unweighted over core rows, yearClimateMultiplier() norm; 9182: yearClimateColumn(), yearClimateMeans(), yearClimateMultiplier(); 9179: latestIgnitionFits(escapeDefinition); 9177: storedFitProblem(), xgbFeatureNames(), foreignObjectives(); 9168: foldMeanPrediction(), escapeProbPerIgnition()
                   "ggplot2", "ggpubr", "googledrive", "magrittr", "purrr", "RColorBrewer",
                   "numDeriv", "parallel", "parallelly",
                   "PredictiveEcology/pemisc@development",
@@ -82,7 +82,8 @@ defineModule(sim, list(
                                   "(the default) reads and writes the file named for this fit's fire years,",
                                   "`fireSenseUtils::ignitionFitFilenameFor()`, e.g.",
                                   "`fireSenseIgnitionParams_1986-2024_xgboostPoisson_20261013.rds`; with no fit data, this ELF's",
-                                  "newest usable fit in any ledger file (`fireSenseUtils::latestIgnitionFits()`).")),
+                                  "newest usable fit in any ledger file (`fireSenseUtils::latestIgnitionFits()`). A run with `doFit = FALSE`",
+                                  "whose named file is missing or empty reads the newest production fit instead (`fireSenseUtils::readFitLedger()`).")),
     defineParameter("xgbMaxDepth", "numeric", 2, NA, NA,
                     paste("xgboost `max_depth`, the depth of each tree, of the ignition and the escape fits. Few, shallow trees",
                           "(the default 2) and shrinkage pull the predictions toward the mean; deeper trees concentrate them.",
@@ -246,15 +247,15 @@ Init <- function(sim) {
   if (!is.null(sim$studyArea)) {
     sa <- sim$studyArea
     if (inherits(sa, "SpatVector")) sa <- sf::st_as_sf(sa)
-    sim$ignitionFitPreRun <-
-      if (identical(P(sim)$ignitionFitFilename, "latest") && !length(ignitionFitYears(sim))) {
-        ## no fit data to name the file from: the newest row of this ELF over the ledger files, as fireSense_ELFs reads it
-        fireSenseUtils::latestIgnitionFits(P(sim)$ignitionFitGoogleDriveFolder, destinationPath = inputPath(sim),
-                                           polygonIDs = as.character(sim$.ELFind),
-                                           escapeDefinition = fireSenseUtils::escapeDefinitionOf(sim))
-      } else {
-        ignitionLedgerCacheGeo(sim, domain = sa, action = "nothing", useCache = FALSE, bufferOK = TRUE)
-      }
+    years <- ignitionFitYears(sim)
+    ## with no fit data to name the file from, "latest" is the newest usable fit over the ledger files
+    sim$ignitionFitPreRun <- fireSenseUtils::readFitLedger(
+      "ignition",
+      filename = if (length(years)) ignitionLedgerWriteFile(P(sim)$ignitionFitFilename, years) else P(sim)$ignitionFitFilename,
+      cloudFolderID = P(sim)$ignitionFitGoogleDriveFolder, domain = sa, destinationPath = inputPath(sim),
+      doFit = fireSenseUtils::resolveDoFit(P(sim)$doFit, P(sim)$refitExisting, module = "fireSense_ignitionFit",
+                                           message = FALSE),
+      escapeDefinition = fireSenseUtils::escapeDefinitionOf(sim))
   }
 
   return(invisible(sim))
