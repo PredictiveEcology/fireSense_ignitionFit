@@ -3,7 +3,7 @@
 #' Fits `E[O_y] = P_y * exp(beta * z_y) / norm`, `beta >= 0`, where `P_y` and `O_y` are the out-of-year predicted and
 #' observed ignitions (or escapes) of year `y` (`yearTotals`) and `z_y` is the standardised yearly mean of `variable`
 #' (`fireSenseUtils::yearClimateMeans()` of the raw covariates, the unweighted mean over the rows with the variable and with core (`coreFraction` above 0): centre is the mean over the fit years of the yearly
-#' means, scale their sd). `beta` is the coefficient of
+#' means, scale their automatic power of 10, `fireSenseUtils::powerOf10Scale()`, not their sd: `beta` is per 100 mm of CMDsm, say, the same in every ELF). `beta` is the coefficient of
 #' `glm(observed ~ 0 + z, offset = log(scaleToObservedLevel(observed, predicted)), family = poisson)`, floored at 0:
 #' the offset removes the overall level gap, as `fireSenseUtils::yearEffectSD()` does, so `beta` is only the
 #' year-to-year response. `norm` is the mean of `exp(beta * z_y)` over the fit years, so the multiplier averages 1
@@ -12,7 +12,7 @@
 #'
 #' With `shape = "logistic"` the term is an S-curve through its midpoint at `z = 0`, the ELF's average year:
 #' `g(z) = 1 + (ratio - 1) * plogis(k * z)` divided by `norm`, the mean of `g` over the fit years (so it averages 1,
-#' as above). Two parameters are fitted, `k >= 0` (the steepness, in 1 / sd) and `ratio >= 1` (the upper level over the
+#' as above). Two parameters are fitted, `k >= 0` (the steepness, in 1 / scale unit) and `ratio >= 1` (the upper level over the
 #' floor); the floor is 1 before `norm`, so the multiplier is always positive, and it saturates beyond the fit range
 #' at `ratio / norm` (the dry side, `z > 0`) and `1 / norm` (the wet side). They maximise the
 #' (weighted) Poisson likelihood of `O_y ~ c * P_y * g(z_y)`, with the level `c` profiled out (`optim()`, Nelder-Mead,
@@ -41,16 +41,18 @@ fitYearClimate <- function(variable, raw, yearTotals, shape = "loglinear", weigh
             "year climate mean is over every pixel, while fireSense_ignitionPredict averages the core pixels only ",
             "(fireSense_dataPrepFit adds the column).", call. = FALSE)
   m <- fireSenseUtils::yearClimateMeans(raw, variable)
-  scale <- stats::sd(m$mean)
+  sdMeans <- stats::sd(m$mean)
+  varies <- is.finite(sdMeans) && sdMeans > 0   # the years differ; the scale itself is a power of 10
+  scale <- fireSenseUtils::powerOf10Scale(m$mean)
   noTerm <- function(why) {
     message("fireSense_ignitionFit: no year climate term (", variable, "): ", why, ".")
     yc <- list(variable = variable, center = if (nrow(m)) mean(m$mean) else 0,
-               scale = if (is.finite(scale) && scale > 0) scale else 1)
+               scale = scale)
     yc <- if (logistic) c(yc, list(shape = shape, k = 0, ratio = 1, norm = 1, bounds = logisticYearBounds)) else c(yc, list(beta = 0, norm = 1))
     if (weights != "equal") yc$weights <- weights
     yc
   }
-  if (nrow(m) < 2L || !is.finite(scale) || scale <= 0)
+  if (nrow(m) < 2L || !varies)
     return(noTerm(paste0(nrow(m), " fit year(s) with a mean, and the yearly means do not vary")))
   center <- mean(m$mean)
   if (is.null(yearTotals)) return(noTerm("no out-of-year totals"))
