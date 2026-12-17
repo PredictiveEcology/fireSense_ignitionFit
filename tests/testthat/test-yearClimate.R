@@ -18,9 +18,21 @@ test_that("the z basis is the unweighted yearly mean, centred and scaled over th
   yc <- fitYearClimate("CMDsm", raw, yt)
   expect_identical(yc$variable, "CMDsm")
   expect_equal(yc$center, 3)
-  expect_equal(yc$scale, stats::sd(1:5))
+  expect_equal(yc$scale, fireSenseUtils::powerOf10Scale(1:5))
   expect_equal(yearClimateRowMultiplier(yc, raw)[raw$pixelID == 1],
-               exp(yc$beta * (1:5 - 3) / stats::sd(1:5)) / yc$norm)
+               exp(yc$beta * (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)) / yc$norm)
+})
+
+test_that("the year climate scale is a power of 10 of the yearly means, not their sd", {
+  raw <- syntheticClimate()
+  raw$CMDsm <- raw$CMDsm * 60               # yearly means 60 .. 300: sd 94.9, power of 10 is 100
+  yt <- data.frame(year = 2001:2005, observed = c(10, 20, 30, 40, 50), predicted = 30)
+  yc <- fitYearClimate("CMDsm", raw, yt)
+  expect_equal(c(yc$center, yc$scale), c(180, 100))
+  ## the years do not vary: no term, but center and scale are still finite
+  flat <- raw; flat$CMDsm <- 150
+  yc0 <- suppressMessages(fitYearClimate("CMDsm", flat, yt))
+  expect_equal(c(yc0$beta, yc0$center, yc0$scale), c(0, 150, 100))
 })
 
 test_that("covariates built from the fit table for one year give the fit's multiplier for that year", {
@@ -38,13 +50,14 @@ test_that("covariates built from the fit table for one year give the fit's multi
 
 test_that("beta is the Poisson fit on the out-of-year totals, and never below 0", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
-  up <- data.frame(year = 2001:2005, predicted = 100, observed = round(100 * exp(0.4 * z)))
-  expect_equal(fitYearClimate("CMDsm", raw, up)$beta, 0.4, tolerance = 0.05)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
+  b0 <- 0.25    # per scale unit; the offset takes the mean of exp(beta * z) as 1, so a wider z range with a larger beta reads low
+  up <- data.frame(year = 2001:2005, predicted = 100, observed = round(100 * exp(b0 * z)))
+  expect_equal(fitYearClimate("CMDsm", raw, up)$beta, b0, tolerance = 0.05)
   ## a level gap (observed 2.5 times predicted in every year) is not climate: beta is the same
-  expect_equal(fitYearClimate("CMDsm", raw, transform(up, observed = round(250 * exp(0.4 * z))))$beta, 0.4, tolerance = 0.05)
-  expect_identical(fitYearClimate("CMDsm", raw, transform(up, observed = 250))$beta, 0)
-  down <- data.frame(year = 2001:2005, predicted = 100, observed = round(100 * exp(-0.4 * z)))
+  expect_equal(fitYearClimate("CMDsm", raw, transform(up, observed = round(250 * exp(b0 * z))))$beta, b0, tolerance = 0.05)
+  expect_equal(fitYearClimate("CMDsm", raw, transform(up, observed = 250))$beta, 0)
+  down <- data.frame(year = 2001:2005, predicted = 100, observed = round(100 * exp(-b0 * z)))
   expect_identical(fitYearClimate("CMDsm", raw, down)$beta, 0)
 })
 
@@ -57,7 +70,7 @@ test_that("beta is 0 when nothing is observed or expected, or there are no total
 
 test_that("the multiplier averages 1 over the fit years (norm)", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yc <- fitYearClimate("CMDsm", raw, data.frame(year = 2001:2005, predicted = 100, observed = round(100 * exp(0.4 * z))))
   expect_gt(yc$beta, 0)
   expect_equal(mean(yearClimateRowMultiplier(yc, raw, 2001:2005)), 1)
@@ -108,7 +121,7 @@ test_that("no term is a multiplier of 1", {
 
 test_that("yearSD shrinks when the climate term explains the totals", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yt <- data.frame(year = 2001:2005, predicted = 1000)
   yt$observed <- round(1000 * exp(0.5 * z))
   yc <- fitYearClimate("CMDsm", raw, yt)
@@ -152,7 +165,7 @@ test_that("the fit stores yearClimate, maps the standardised years, and NA leave
   expect_identical(yc$variable, "CMDsm")
   expect_gt(yc$beta, 0)
   m <- fireSenseUtils::yearClimateMeans(climateYears(), "CMDsm")
-  expect_equal(c(yc$center, yc$scale), c(mean(m$mean), stats::sd(m$mean)))
+  expect_equal(c(yc$center, yc$scale), c(mean(m$mean), fireSenseUtils::powerOf10Scale(m$mean)))
 
   ## NA: no yearClimate, the names are the ones of a fit made before the parameter
   expect_null(without$fireSense_IgnitionFitted$modelList$yearClimate)
@@ -188,16 +201,16 @@ test_that("a year climate variable that is not a covariate stops the fit", {
 
 test_that("the defaults give the term as before, to the last bit", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yt <- data.frame(year = 2001:2005, predicted = c(900, 1100, 1000, 950, 1050))
   yt$observed <- round(yt$predicted * exp(0.4 * z + c(0.1, -0.1, 0, 0.05, -0.05)))
   ## the code of the term before `shape` and `weights` existed
-  d <- data.frame(observed = yt$observed, predicted = yt$predicted, z = (1:5 - 3) / stats::sd(1:5))
+  d <- data.frame(observed = yt$observed, predicted = yt$predicted, z = (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5))
   b <- unname(stats::coef(stats::glm(observed ~ 0 + z, offset = log(fireSenseUtils::scaleToObservedLevel(observed, predicted)),
                                      family = stats::poisson, data = d))["z"])
   m <- 1:5; beta <- max(0, b)
-  old <- list(variable = "CMDsm", center = mean(m), scale = stats::sd(m), beta = beta,
-              norm = mean(exp(beta * (m - mean(m)) / stats::sd(m))))
+  old <- list(variable = "CMDsm", center = mean(m), scale = fireSenseUtils::powerOf10Scale(m), beta = beta,
+              norm = mean(exp(beta * (m - mean(m)) / fireSenseUtils::powerOf10Scale(m))))
   expect_identical(suppressMessages(fitYearClimate("CMDsm", raw, yt)), old)
   expect_identical(suppressMessages(fitYearClimate("CMDsm", raw, yt, shape = "loglinear", weights = "equal")), old)
   expect_identical(fireSenseUtils::yearClimateMultiplier(old, m), exp(old$beta * (m - old$center) / old$scale) / old$norm)
@@ -205,12 +218,12 @@ test_that("the defaults give the term as before, to the last bit", {
 
 test_that("an escape term is fitted to the escapes' totals with the ignitions' yearly means", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yt <- data.frame(year = 2001:2005, predicted = 500)
   yt$observed <- round(500 * exp(0.3 * z))
   yc <- suppressMessages(fitYearClimate("CMDsm", raw, yt))
   expect_equal(yc$beta, 0.3, tolerance = 0.05)
-  expect_equal(c(yc$center, yc$scale), c(3, stats::sd(1:5)))     # the ignition covariates' means, not the escapes' rows
+  expect_equal(c(yc$center, yc$scale), c(3, fireSenseUtils::powerOf10Scale(1:5)))     # the ignition covariates' means, not the escapes' rows
   ## escape rows of other years than the ignition rows' own get the multiplier of their year
   esc <- raw[raw$pixelID == 1 & raw$year %in% c(2002, 2005), ]
   expect_equal(yearClimateRowMultiplier(yc, raw, esc$year),
@@ -219,7 +232,7 @@ test_that("an escape term is fitted to the escapes' totals with the ignitions' y
 
 test_that("the logistic shape recovers a known S-curve, saturates beyond the fit range, and is flat for a flat response", {
   raw <- syntheticClimate()
-  z <- (1:5 - 3) / stats::sd(1:5)
+  z <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yt <- data.frame(year = 2001:2005, predicted = 1e5)
   curve <- transform(yt, observed = round(1e5 * (1 + 3 * stats::plogis(3 * z))))      # k = 3, ratio = 4
   yc <- suppressMessages(fitYearClimate("CMDsm", raw, curve, shape = "logistic"))
@@ -259,7 +272,7 @@ test_that("the climate year weights are the shared rule (fireSenseUtils::annualY
   expect_equal(w / min(w), pmax(abs(z), 0.25) / 0.25)
   ## a response that is steep only in the dry extreme: the weighted slope follows the extreme years
   raw <- syntheticClimate()
-  zz <- (1:5 - 3) / stats::sd(1:5)
+  zz <- (1:5 - 3) / fireSenseUtils::powerOf10Scale(1:5)
   yt <- data.frame(year = 2001:2005, predicted = 1e4, observed = round(1e4 * exp(c(0, 0, 0, 0.1, 0.9))))
   eq <- suppressMessages(fitYearClimate("CMDsm", raw, yt))
   wt <- suppressMessages(fitYearClimate("CMDsm", raw, yt, weights = "climate"))
